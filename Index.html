@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+  :root{
+    --todo:#FFFFFF; --doing:#E0F2FE; --done:#E5E7EB;
+    --ink:#1f2937; --sub:#6b7280; --line:#e5e7eb; --accent:#2563eb;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    background:#f7f7f8; color:var(--ink); padding-bottom:40px;
+  }
+  header{
+    position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line);
+    padding:12px 16px; display:flex; align-items:center; gap:8px;
+  }
+  .logo{width:28px; height:28px; border-radius:7px; display:block;}
+  .ttl{flex:1; min-width:0;}
+  header h1{font-size:17px; margin:0; line-height:1.25; white-space:nowrap;}
+  .sync{font-size:11px; color:var(--sub); white-space:nowrap; min-height:14px;}
+  .sync.old{color:#b91c1c; font-weight:600;}
+  .btn{border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 11px; font-size:13px; cursor:pointer; white-space:nowrap;}
+  .btn:active{background:#f0f0f0;}
+  .btn-primary{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .btn-sm{padding:5px 10px; font-size:12px;}
+  .wrap{max-width:640px; margin:0 auto; padding:14px 16px;}
+
+  /* メモ帳 */
+  .pad{background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:12px 14px; margin-bottom:16px;}
+  .pad .head{display:flex; align-items:center; gap:8px; margin-bottom:8px;}
+  .pad .head b{font-size:14px; flex:1;}
+  .pad textarea{width:100%; min-height:90px; resize:vertical; border:1px solid #fcd34d; border-radius:8px;
+    padding:9px 10px; font-size:14px; background:#fff; font-family:inherit; line-height:1.5;}
+
+  /* 手動追加 */
+  .add{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:18px;}
+  .add summary{font-weight:600; cursor:pointer; font-size:14px;}
+  .add .row{display:flex; flex-direction:column; gap:4px; margin-top:12px;}
+  .dt{display:flex; gap:8px;}
+  .dt input{min-width:0; min-height:40px;}
+  .dt #mDate{flex:3;} .dt #mTime{flex:2;}
+  .add label{font-size:12px; color:var(--sub);}
+  .add input{padding:9px 10px; border:1px solid var(--line); border-radius:8px; font-size:15px; width:100%; background:#fff;}
+
+  /* タスクカード */
+  .card{border:1px solid rgba(0,0,0,.10); border-radius:12px; padding:9px 12px; margin-bottom:8px;}
+  .card.done .name{text-decoration:line-through; color:#6b7280;}
+  .card .top{display:flex; align-items:flex-start; gap:8px;}
+  .name{font-weight:600; font-size:15px; flex:1; word-break:break-word;}
+  .name-edit{
+    font-weight:600; font-size:15px; flex:1; width:100%; padding:5px 7px; font-family:inherit; color:inherit;
+    border:1px dashed rgba(0,0,0,.22); border-radius:7px; background:rgba(255,255,255,.55);
+  }
+  .name-edit:focus{background:#fff; border-style:solid; border-color:var(--accent); outline:none;}
+  .card.done .name-edit{text-decoration:line-through; color:#6b7280;}
+  .ctrl{display:flex; align-items:center; gap:3px;}
+  .mv{border:1px solid rgba(0,0,0,.18); background:rgba(255,255,255,.7); border-radius:6px; font-size:11px;
+      line-height:1; padding:4px 6px; cursor:pointer; color:#4b5563;}
+  .mv:active{background:#eee;}
+  .del{border:none; background:transparent; color:#9ca3af; font-size:20px; line-height:1; cursor:pointer; padding:0 2px;}
+  .meta{font-size:12px; color:#4b5563; margin-top:2px; display:flex; align-items:center; gap:6px;}
+  .meta .when{flex:1; min-width:0;}
+  .edit{border:1px solid rgba(0,0,0,.18); background:rgba(255,255,255,.7); border-radius:6px; font-size:12px;
+        padding:5px 9px; cursor:pointer; color:#4b5563; white-space:nowrap;}
+  .edit[aria-expanded="true"]{background:#374151; color:#fff;}
+  .orphan{font-size:12px; color:#92400e; background:#fef3c7; border-radius:6px; padding:4px 8px; margin-top:6px;}
+  .donebox{margin-top:14px;}
+  .donebox summary{cursor:pointer; font-size:13px; font-weight:600; color:var(--sub); padding:10px 4px;}
+  .panel{margin-top:6px; padding-top:2px; border-top:1px dashed rgba(0,0,0,.15);}
+  .src{display:inline-block; font-size:11px; color:var(--sub); background:rgba(255,255,255,.65);
+       border:1px solid rgba(0,0,0,.08); border-radius:99px; padding:1px 7px;}
+  .overdue{color:#b91c1c; font-weight:600;}
+  .lbl{font-size:11px; color:var(--sub); margin:6px 0 -2px;}
+  .dl{padding:6px 8px; border:1px solid rgba(0,0,0,.18); border-radius:8px; font-size:13px;
+      background:rgba(255,255,255,.85); margin-top:6px; width:100%; max-width:240px;}
+  .memo{display:block; width:100%; height:34px; min-height:34px; resize:vertical; margin-top:6px; padding:6px 9px; font-size:13px;
+        border:1px solid rgba(0,0,0,.18); border-radius:8px; background:rgba(255,255,255,.85);
+        font-family:inherit; line-height:1.5;}
+
+  /* 色スウォッチ */
+  .swatches{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; align-items:center;}
+  .sw{width:26px; height:26px; border-radius:6px; border:1px solid rgba(0,0,0,.25); cursor:pointer; padding:0;}
+  .sw.sel{outline:2px solid #111; outline-offset:1px;}
+  .cpick{width:34px; height:26px; padding:0; border:1px solid rgba(0,0,0,.25); border-radius:6px; background:#fff; cursor:pointer;}
+
+  /* ステータス */
+  .seg{display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;}
+  .seg .opt{flex:1; min-width:72px;}
+  .seg input{position:absolute; opacity:0; pointer-events:none;}
+  .seg .opt span{display:block; text-align:center; padding:7px 4px; border-radius:8px; font-size:13px;
+    border:1px solid rgba(0,0,0,.18); color:#374151; cursor:pointer; opacity:.45;}
+  .seg .opt input:checked + span{opacity:1; font-weight:700; color:#111; border-color:#111; box-shadow:0 0 0 1px #111 inset;}
+  .seg.st .todo span{background:var(--todo);}
+  .seg.st .doing span{background:var(--doing);}
+  .seg.st .done span{background:var(--done);}
+
+  .empty{text-align:center; color:var(--sub); padding:40px 0;}
+  .toast{position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+    background:#111; color:#fff; padding:9px 16px; border-radius:99px; font-size:13px;
+    opacity:0; transition:opacity .2s; pointer-events:none;}
+  .toast.show{opacity:.92;}
+  .undo{position:fixed; bottom:18px; left:50%; transform:translateX(-50%); display:none; align-items:center; gap:10px;
+    background:#111; color:#fff; padding:6px 8px 6px 16px; border-radius:12px; font-size:13px; z-index:9;
+    width:max-content; max-width:calc(100vw - 32px);}
+  .undo.show{display:flex;}
+  .undo span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .undo button{flex:none; border:0; border-radius:8px; background:#374151; color:#fff; font-weight:700; font-size:13px; padding:9px 12px; cursor:pointer;}
+  .undo.show ~ .toast{bottom:74px;}
+  .nst{font-size:11px; color:var(--sub);}
+  .nst.err{color:#b91c1c; font-weight:600;}
+  .fail{display:flex; align-items:center; gap:8px; font-size:12px; color:#b91c1c; margin-top:6px;}
+  .fail button{border:1px solid #b91c1c; background:#fff; color:#b91c1c; border-radius:6px; font-size:12px; padding:4px 9px; cursor:pointer;}
+  .quick{display:flex; gap:6px; margin-top:6px;}
+  .quick button{border:1px solid rgba(0,0,0,.18); background:rgba(255,255,255,.85); border-radius:8px; font-size:13px; padding:7px 14px; cursor:pointer; color:#374151;}
+
+  /* PC：左にメモ帳と追加欄、右にタスク一覧 */
+  @media (min-width:900px){
+    .wrap{max-width:1080px; display:grid; grid-template-columns:340px minmax(0,1fr); gap:20px; align-items:start;}
+    aside{position:sticky; top:78px;}
+    .pad textarea{min-height:240px;}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <img class="logo" alt="" src="data:image/png;base64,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">
+    <div class="ttl"><h1>タスク管理</h1><div class="sync" id="syncInfo"></div></div>
+    <button class="btn" onclick="reload()">更新</button>
+    <button class="btn btn-primary" id="syncBtn" onclick="syncCalendar()">カレンダー同期</button>
+  </header>
+
+  <div class="wrap">
+   <aside>
+    <!-- メモ帳 -->
+    <div class="pad">
+      <div class="head">
+        <b>メモ帳</b>
+        <span class="nst" id="noteState" aria-live="polite"></span>
+        <button class="btn btn-sm" id="noteBtn" onclick="saveNote()" disabled>保存</button>
+      </div>
+      <textarea id="notepad" placeholder="読み込み中…" maxlength="45000" disabled oninput="noteTyped()" onblur="saveNote()"></textarea>
+    </div>
+
+    <!-- 手動追加 -->
+    <details class="add">
+      <summary>＋ タスクを手動で追加</summary>
+      <div class="row"><label>タスク名</label><input id="mName" type="text" placeholder="例）資料を準備する"></div>
+      <div class="row"><label for="mDate">期限（日付は任意）</label>
+        <div class="dt"><input id="mDate" type="date" aria-label="期限の日付"><input id="mTime" type="time" value="22:00" aria-label="期限の時刻"></div></div>
+      <div class="row"><button class="btn btn-primary" id="addBtn" onclick="addManual()">追加する</button></div>
+    </details>
+
+   </aside>
+   <main>
+    <div id="empty" class="empty">読み込み中…</div>
+    <div id="active"></div>
+    <details class="donebox" id="doneBox" ontoggle="fitAll(this)" hidden>
+      <summary id="doneSum"></summary>
+      <div id="doneList"></div>
+    </details>
+   </main>
+  </div>
+
+  <div class="undo" id="undo" role="status"><span id="undoText"></span><button onclick="undoDelete()">元に戻す</button></div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  const BOOT = /*BOOT*/null;    // サーバーがここに最初の一覧とメモ帳を埋め込む
+  const STATUSES = [['未着手','todo'],['進行中','doing'],['完了','done']];
+  const PALETTE  = ['#ffffff','#FFF3E0','#FFF9C4','#E8F5E9','#E3F2FD','#F3E5F5','#FCE4EC'];
+  const NO_DEADLINE_KEY = 4102444800000;
+  const DONE = '完了';
+  const DEFAULT_TIME = '22:00';  // 期限の時刻の初期値
+  const OPEN = new Set();       // 期限・色の編集欄を開いているタスク
+  let SERVER = [];              // サーバーから届いた最新の一覧
+  let TASKS = [];               // 画面に出す一覧（SERVER ＋ まだ保存が終わっていない変更）
+  let loaded = false;
+
+  /* ============================================================
+   *  保存の順番待ち
+   *  変更は画面にすぐ反映し、サーバーへは1件ずつ順番に送る。
+   *  届いた一覧には、未送信の変更を重ねてから表示するので、古い内容に戻らない。
+   * ========================================================== */
+  const QUEUE = [];             // 先頭が送信中
+  const FAILED = new Map();     // 保存できなかった変更（再送できる）
+  let HELD = null;              // 削除の「元に戻す」待ち
+  let sending = false, version = 0;
+
+  function call(fn, args, ok, ng, limit){
+    let done = false;
+    const once = f => v => { if(done) return; done = true; clearTimeout(timer); f(v); };
+    const fail = once(ng);
+    const timer = setTimeout(() => fail(new Error('応答がありません')), limit || 60000);
+    try { google.script.run.withSuccessHandler(once(ok)).withFailureHandler(fail)[fn](...args); }
+    catch(e){ fail(e); }
+  }
+  /* op = {fn, args, id, key, apply(tasks), field, ok, ng} */
+  function send(op){
+    version++;
+    if(op.key){
+      FAILED.delete(op.key);
+      const i = QUEUE.findIndex((q, n) => q.key === op.key && !(n === 0 && sending));
+      if(i >= 0) QUEUE.splice(i, 1);          // 未送信の同じ変更は最新の1件だけにする
+    }
+    QUEUE.push(op);
+    rebuild();
+    pump();
+  }
+  function pump(){
+    if(sending || !QUEUE.length) return;
+    sending = true;
+    const op = QUEUE[0];
+    const finish = () => { QUEUE.shift(); sending = false; version++; };
+    call(op.fn, op.args, res => {
+      finish();
+      const list = Array.isArray(res) ? res : res && res.tasks;
+      if(list) SERVER = list;
+      else if(op.apply) op.apply(SERVER);
+      if(op.ok) op.ok(res);
+      rebuild(); pump();
+    }, e => {
+      finish();
+      if(op.retry > 0){ op.retry--; QUEUE.unshift(op); setTimeout(pump, 1500); return; }
+      if(op.field && !QUEUE.some(q => q.key === op.key)) FAILED.set(op.key, op);
+      if(op.ng) op.ng(e); else toast('保存失敗: ' + e.message);
+      rebuild(); pump();
+    }, op.limit);
+  }
+  function rebuild(){
+    TASKS = SERVER.map(t => Object.assign({}, t));
+    FAILED.forEach(op => op.apply(TASKS));
+    QUEUE.forEach(op => op.apply && op.apply(TASKS));
+    if(HELD) HELD.apply(TASKS);
+    render();
+  }
+  function retry(id){ [...FAILED.values()].filter(op => op.id === id).forEach(send); }
+  const setOn = (id, vals) => list => { const t = list.find(x => x.id === id); if(t) Object.assign(t, vals); };
+  const edit = (fn, id, value, vals) =>
+    send({fn, args:[id, value], id, key: fn + ':' + id, field:true, apply: setOn(id, vals)});
+
+  /* ---- 読み込み・同期 ---- */
+  function applyLoad(r){
+    loaded = true; showSync(r.lastSync); noteLoaded(r.note);
+    if(noteSaved === null) loadNote(2);       // メモ帳だけ読めなかったときは、それだけ取り直す
+  }
+  function loadNote(left){
+    call('getNotepad', [], noteLoaded, e => {
+      if(noteSaved !== null) return;
+      if(left > 0) setTimeout(() => loadNote(left - 1), 1500);
+      else noteEl().placeholder = 'メモ帳を読み込めませんでした（' + e.message + '）。「更新」を押してください';
+    }, 30000);
+  }
+  /* 失敗したら自動で2回までやり直し、それでもだめなときだけ理由と一緒に知らせる */
+  function reload(){
+    send({fn:'loadApp', args:[], key:'load', retry:2, limit:30000, ok: applyLoad, ng: e => {
+      if(!loaded) document.getElementById('empty').textContent = '読み込めませんでした（' + e.message + '）。「更新」を押してください';
+      toast('読み込み失敗: ' + e.message);
+    }});
+  }
+  function syncCalendar(){
+    const b = document.getElementById('syncBtn'), v = version;
+    b.disabled = true; b.textContent = '同期中…';
+    const end = () => { b.disabled = false; b.textContent = 'カレンダー同期'; };
+    call('syncNow', [], r => {
+      end(); showSync(r.lastSync); toast('同期しました');
+      if(version === v && !QUEUE.length){ SERVER = r.tasks; loaded = true; rebuild(); }
+      else reload();                          // 同期中に操作があったので取り直す
+    }, e => { end(); toast('同期失敗: ' + e.message); }, 360000);
+  }
+  function showSync(ms){
+    const el = document.getElementById('syncInfo');
+    if(!ms){ el.textContent = ''; return; }
+    const d = new Date(ms), n = new Date(), p = x => String(x).padStart(2, '0');
+    const old = n - d > 13 * 3600000;         // 自動同期は6時間おき。2回分抜けたら知らせる
+    el.textContent = (old ? '⚠ ' : '') + '同期 ' + (d.toDateString() === n.toDateString() ? '' : (d.getMonth()+1) + '/' + d.getDate() + ' ')
+      + p(d.getHours()) + ':' + p(d.getMinutes());
+    el.title = '最後にカレンダーと同期した日時';
+    el.classList.toggle('old', old);
+  }
+
+  /* ---- 手動追加 ---- */
+  function addManual(){
+    const nameEl = document.getElementById('mName'), dateEl = document.getElementById('mDate'), timeEl = document.getElementById('mTime'), b = document.getElementById('addBtn');
+    const name = nameEl.value.trim();
+    if(b.disabled) return;
+    if(!name){ toast('タスク名を入力してください'); return; }
+    const dl = dateEl.value ? dateEl.value + 'T' + (timeEl.value || DEFAULT_TIME) : '';
+    b.disabled = true; b.textContent = '追加中…';
+    const end = () => { b.disabled = false; b.textContent = '追加する'; };
+    send({fn:'addManualTask', args:[name, dl],
+      ok: () => { end(); nameEl.value = ''; dateEl.value = ''; timeEl.value = DEFAULT_TIME; toast('追加しました'); },
+      ng: e => { end(); toast('追加を確認できません: ' + e.message); reload(); }});
+  }
+
+  /* ---- メモ帳 ---- */
+  let noteSaved = null;         // サーバーにある内容。null = まだ読み込めていない
+  let noteTimer, noteBusy = false;
+  const noteEl = () => document.getElementById('notepad');
+  function noteState(s, err){ const e = document.getElementById('noteState'); e.textContent = s; e.classList.toggle('err', !!err); }
+  function noteLoaded(v){
+    const el = noteEl();
+    if(v === null || v === undefined){
+      return;
+    }
+    if(noteSaved !== null && (noteBusy || el.value !== noteSaved || document.activeElement === el)) return;  // 書きかけは守る
+    noteSaved = el.value = v;
+    noteSaved = el.value;                     // 改行の表記ゆれで「変更あり」にならないようにする
+    el.placeholder = '自由にメモを書けます（自動で保存されます）';
+    el.disabled = document.getElementById('noteBtn').disabled = false;
+    noteState('保存済み');
+  }
+  function noteTyped(){ noteState('未保存'); clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 2000); }
+  function saveNote(){
+    clearTimeout(noteTimer);
+    if(noteSaved === null || noteBusy) return;  // 送信中なら、終わったあとに続きを保存する
+    const v = noteEl().value;
+    if(v === noteSaved){ noteState('保存済み'); return; }
+    noteBusy = true; noteState('保存中…');
+    call('saveNotepad', [v], () => {
+      noteBusy = false; noteSaved = v;
+      if(noteEl().value === v) noteState('保存済み'); else noteTyped();
+    }, e => { noteBusy = false; noteState('保存失敗（「保存」で再送）', true); toast('メモ帳の保存失敗: ' + e.message); });
+  }
+
+  /* ============================================================
+   *  描画：内容が変わったカードだけを差し替え、入力中のカードには触らない
+   * ========================================================== */
+  const byOrder = (a, b) => {
+    const ad = a.status === DONE, bd = b.status === DONE;
+    if(ad !== bd) return ad ? 1 : -1;
+    if(ad) return (a.deadlineMs || NO_DEADLINE_KEY) - (b.deadlineMs || NO_DEADLINE_KEY);
+    return a.sortKey - b.sortKey;
+  };
+  const CARDS = new Map();      // id → {el, html}
+  const FIELD = '.memo,.name-edit,.dl';
+  let lastCard = null, leftAt = 0;            // 最後に入力していたカードと、欄を離れた時刻
+  function typing(){
+    const a = document.activeElement;
+    return a && a.matches(FIELD) ? a : null;
+  }
+  /* 差し替えてはいけないカード。欄を離れた直後も少し待つ（同じカードのボタンを押した操作が消えないように） */
+  function pinnedCard(){
+    const a = typing();
+    if(a) return a.closest('.card');
+    return lastCard && (!leftAt || Date.now() - leftAt < 350) ? lastCard : null;
+  }
+  function render(){
+    if(!loaded && !SERVER.length) return;
+    const active = [], done = [], fresh = [], keep = new Set();
+    const pinned = pinnedCard();
+    const failedIds = new Set([...FAILED.values()].map(op => op.id));
+    TASKS.slice().sort(byOrder).forEach(t => {
+      const html = cardHtml(t, failedIds.has(t.id)).trim();
+      let c = CARDS.get(t.id);
+      if(!c || (c.html !== html && c.el !== pinned)){
+        const box = document.createElement('div');
+        box.innerHTML = html;
+        const el = box.firstElementChild;
+        if(c) c.el.replaceWith(el);
+        c = {el, html}; CARDS.set(t.id, c); fresh.push(el);
+      }
+      keep.add(t.id);
+      (t.status === DONE ? done : active).push(c.el);
+    });
+    CARDS.forEach((c, id) => { if(!keep.has(id)){ c.el.remove(); CARDS.delete(id); } });
+    place(document.getElementById('active'), active, pinned);
+    place(document.getElementById('doneList'), done, pinned);
+    const empty = document.getElementById('empty');
+    empty.hidden = active.length > 0;
+    empty.textContent = '未完了のタスクはありません';
+    document.getElementById('doneBox').hidden = !done.length;
+    document.getElementById('doneSum').textContent = '完了したタスク（' + done.length + '件）';
+    fresh.forEach(el => fitMemo(el.querySelector('.memo')));
+  }
+  /* 並び順をそろえる。入力中のカード自体は動かさない（動かすとキーボードが閉じるため） */
+  function place(box, els, pinned){
+    let cur = box.firstElementChild;
+    els.forEach(el => {
+      if(el === cur){ cur = cur.nextElementSibling; return; }
+      if(el === pinned && el.parentNode === box){
+        while(cur !== el){ const n = cur.nextElementSibling; box.appendChild(cur); cur = n; }
+        cur = el.nextElementSibling; return;
+      }
+      box.insertBefore(el, cur);
+    });
+  }
+  /* 入力が終わったら、後回しにした表示の更新を行う */
+  document.addEventListener('focusin', e => {
+    if(e.target.matches(FIELD)){ lastCard = e.target.closest('.card'); leftAt = 0; }
+  });
+  document.addEventListener('focusout', e => {
+    if(e.target.matches(FIELD)){ leftAt = Date.now(); setTimeout(render, 400); }
+  });
+  /* 同じカードの別の操作をしたら、書きかけの入力を先に確定する */
+  function commitTyping(){ const a = typing(); if(a) a.blur(); lastCard = null; }
+
+  function cardHtml(t, failed){
+      const now = Date.now();
+      const isDone = t.status===DONE;
+      const cls = isDone?'done':t.status==='進行中'?'doing':'todo';
+      const bg = isDone ? '#E5E7EB' : t.bg;
+      const overdue = t.deadlineMs && t.deadlineMs < now && !isDone;
+
+      const nameHtml = t.isManual
+        ? `<input class="name-edit" type="text" value="${esc(t.name)}" title="タップして文言を修正できます"
+                  onchange="setName('${t.id}', this.value)">`
+        : `<div class="name">${esc(t.name)}</div>`;
+
+      return `
+        <div class="card ${cls}" id="card-${t.id}" style="background:${esc(bg)}">
+          <div class="top">
+            ${nameHtml}
+            <div class="ctrl">
+              ${isDone?'':`<button class="mv" title="上へ" onclick="move('${t.id}','up')">▲</button>
+                          <button class="mv" title="下へ" onclick="move('${t.id}','down')">▼</button>`}
+              <button class="del" title="削除" onclick="del('${t.id}')">×</button>
+            </div>
+          </div>
+          <div class="meta ${overdue?'overdue':''}">
+            <span class="src">${esc(t.source)}</span>
+            <span class="when">${overdue?'⚠ 期限超過 ':''}${esc(t.deadlineDisplay)}</span>
+            <button class="edit" id="edit-${t.id}" aria-expanded="${OPEN.has(t.id)}" onclick="toggleEdit('${t.id}')">${t.isManual?'期限・色':'期限変更'}</button>
+          </div>
+
+          ${t.orphan && !isDone ? '<div class="orphan">カレンダーに元の予定が見つかりません（移動または削除）</div>' : ''}
+          <div class="seg st" role="radiogroup" aria-label="ステータス">
+            ${STATUSES.map(([v,k])=>`
+              <label class="opt ${k}">
+                <input type="radio" name="st-${t.id}" value="${v}" ${t.status===v?'checked':''}
+                       onchange="setStatus('${t.id}','${v}')"><span>${v}</span>
+              </label>`).join('')}
+          </div>
+
+          <div class="panel" id="panel-${t.id}" ${OPEN.has(t.id)?'':'hidden'}>
+          <div class="lbl">期限の変更</div>
+          <input class="dl" type="datetime-local" value="${t.deadlineInput}" onchange="dlTyped('${t.id}', this)" onblur="dlCommit('${t.id}', this)">
+          <div class="quick">
+            <button onclick="quickDate('${t.id}',0)">今日</button><button onclick="quickDate('${t.id}',1)">明日</button><button onclick="quickDate('${t.id}',3)">3日後</button>
+          </div>
+          ${t.isManual?`
+          <div class="lbl">色</div>
+          <div class="swatches">
+            ${PALETTE.map(c=>`<button class="sw ${sameColor(c,t.bg)?'sel':''}" style="background:${c}"
+                                onclick="setColor('${t.id}','${c}')" title="${c}"></button>`).join('')}
+            <input type="color" class="cpick" value="${toHex(t.bg)}" onchange="setColor('${t.id}', this.value)">
+          </div>`:''}
+          </div>
+
+          ${failed ? `<div class="fail">変更を保存できませんでした<button onclick="retry('${t.id}')">再送</button></div>` : ''}
+          <textarea class="memo" rows="1" placeholder="メモ" aria-label="メモ" oninput="fitMemo(this)" onchange="setMemo('${t.id}', this.value)">${esc(t.memo)}</textarea>
+        </div>`;
+  }
+
+  function toggleEdit(id){
+    const open = !OPEN.has(id);
+    if(open) OPEN.add(id); else OPEN.delete(id);
+    document.getElementById('panel-'+id).hidden = !open;
+    document.getElementById('edit-'+id).setAttribute('aria-expanded', open);
+    const c = CARDS.get(id); if(c) c.html = null;
+  }
+  /* メモ欄は1行から始まり、内容に合わせて伸びる */
+  function fitMemo(el){
+    if(!el.offsetParent) return;              // 折りたたみ中は測れない
+    el.style.height = 'auto';
+    el.style.height = (el.scrollHeight + 2) + 'px';
+  }
+  function fitAll(box){ if(box.open) box.querySelectorAll('.memo').forEach(fitMemo); }
+
+  /* ---- 変更 ---- */
+  function setName(id, v){
+    v = (v || '').trim();
+    if(!v){ toast('タスク名は空にできません'); const c = CARDS.get(id); if(c) c.html = null; setTimeout(render, 400); return; }
+    edit('updateTaskName', id, v, {name:v});
+  }
+  function setStatus(id, v){
+    commitTyping();
+    edit('updateTaskStatus', id, v, {status:v});
+    if(v === DONE) toast('完了にしました');
+  }
+  function setMemo(id, v){ edit('updateTaskMemo', id, v, {memo:v}); }
+  function setColor(id, c){ commitTyping(); edit('updateTaskColor', id, c, {bg:c}); }
+
+  /* 期限：入力の途中では送らず、欄を離れるか1.5秒止まったら保存する */
+  let dlTimer = null;
+  function dlTyped(id, el){ clearTimeout(dlTimer); dlTimer = setTimeout(() => dlCommit(id, el), 1500); }
+  function dlCommit(id, el){
+    if(!dlTimer) return;
+    clearTimeout(dlTimer); dlTimer = null;
+    setDeadline(id, el.value);
+  }
+  function setDeadline(id, v){
+    const d = v ? new Date(v) : null, t = TASKS.find(x => x.id === id);
+    if(!t || t.deadlineInput === v) return;
+    if(d && (isNaN(d) || d.getFullYear() < 2000)) return;   // 年の入力途中
+    edit('updateTaskDeadline', id, v, {
+      deadlineInput: v, deadlineMs: d ? d.getTime() : 0, sortKey: d ? d.getTime() : NO_DEADLINE_KEY,
+      deadlineDisplay: d ? (d.getMonth()+1) + '/' + d.getDate() + '（' + '日月火水木金土'[d.getDay()] + '） ' + v.slice(11,16) : '（期限なし）'
+    });
+    toast(d && d - Date.now() > 14 * 86400000 ? '2週間より先の期限なので、近づくまで一覧に出ません' : '期限を変更しました');
+  }
+  /* 今日・明日・3日後。時刻は今の期限のまま（なければ22:00） */
+  function quickDate(id, days){
+    clearTimeout(dlTimer); dlTimer = null;
+    commitTyping();
+    const t = TASKS.find(x => x.id === id); if(!t) return;
+    const time = t.deadlineInput ? t.deadlineInput.slice(11,16) : DEFAULT_TIME, p = x => String(x).padStart(2, '0');
+    const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + days);
+    const day = d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()) + 'T';
+    let v = day + time;
+    if(new Date(v) <= n) v = day + (new Date(day + DEFAULT_TIME) > n ? DEFAULT_TIME : '23:59');   // 今日で、もう過ぎた時刻のとき
+    setDeadline(id, v);
+  }
+
+  /* ▲▼：サーバー側の moveTask と同じ計算を画面にも先に反映する */
+  function move(id, dir){
+    commitTyping();
+    send({fn:'moveTask', args:[id, dir], id, ng: e => { toast('並び替え失敗: ' + e.message); reload(); }, apply: list => {
+      const a = list.filter(t => t.status !== DONE).sort(byOrder);
+      const from = a.findIndex(t => t.id === id), to = dir === 'up' ? from - 1 : from + 1;
+      if(from < 0 || to < 0 || to >= a.length) return;
+      const m = a.splice(from, 1)[0]; a.splice(to, 0, m);
+      let key = m.deadlineMs || NO_DEADLINE_KEY;
+      if(to < a.length - 1 && key >= a[to+1].sortKey) key = a[to+1].sortKey - 1;
+      if(to > 0 && key <= a[to-1].sortKey) key = a[to-1].sortKey + 1;
+      m.sortKey = key;
+      for(let i = Math.max(to, 1); i < a.length; i++) if(a[i].sortKey <= a[i-1].sortKey) a[i].sortKey = a[i-1].sortKey + 1;
+    }});
+  }
+
+  /* 削除：画面からすぐ消し、「元に戻す」が押されなければ6秒後に確定する */
+  function del(id){
+    commitTyping();
+    flushDelete();
+    const t = TASKS.find(x => x.id === id); if(!t) return;
+    HELD = {fn:'deleteTask', args:[id], id, ng: e => { toast('削除失敗: ' + e.message); reload(); },
+      apply: list => { const i = list.findIndex(x => x.id === id); if(i >= 0) list.splice(i, 1); }};
+    HELD.timer = setTimeout(flushDelete, 6000);
+    document.getElementById('undoText').textContent = '「' + t.name + '」を削除しました';
+    document.getElementById('undo').classList.add('show');
+    rebuild();
+  }
+  function endHold(){
+    const op = HELD; HELD = null;
+    if(op) clearTimeout(op.timer);
+    document.getElementById('undo').classList.remove('show');
+    return op;
+  }
+  function flushDelete(){ const op = endHold(); if(op) send(op); }
+  function undoDelete(){ if(endHold()){ rebuild(); toast('元に戻しました'); } }
+
+  /* 画面を離れるときは、待っている変更をすぐ送る */
+  document.addEventListener('visibilitychange', () => { if(document.hidden){ commitTyping(); flushDelete(); saveNote(); } });
+  window.addEventListener('beforeunload', e => {
+    if(QUEUE.length || HELD || noteBusy || (noteSaved !== null && noteEl().value !== noteSaved)){
+      flushDelete(); saveNote(); e.preventDefault(); e.returnValue = '';
+    }
+  });
+
+  /* ---- 小物 ---- */
+  function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function sameColor(a,b){ return String(a).toLowerCase() === String(b).toLowerCase(); }
+  function toHex(c){ c = String(c); if(/^#[0-9a-fA-F]{6}$/.test(c)) return c; if(c.toLowerCase()==='white') return '#ffffff'; return '#ffffff'; }
+  let toastTimer;
+  function toast(msg){
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(()=>el.classList.remove('show'), 2200);
+  }
+
+  /* ---- 起動 ---- */
+  if(BOOT && BOOT.tasks){ SERVER = BOOT.tasks; applyLoad(BOOT); rebuild(); }
+  else reload();
+</script>
+</body>
+</html>
